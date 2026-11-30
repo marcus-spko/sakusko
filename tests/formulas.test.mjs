@@ -2,7 +2,7 @@
 // Membandingkan hasil rumus aplikasi dengan contoh hitung (Kartu Spesifikasi v0.1.1 dan hitung tangan gelombang B).
 import assert from 'node:assert/strict';
 import {
-  hrmax, hrmaxApplies, acsmZones, vo2Cooper, vo2Rockport, vo2Leger, legerSpeed, vo2Queens,
+  hrmax, hrmaxApplies, acsmZones, vo2Cooper, vo2Rockport, vo2Leger, legerSpeed, vo2Queens, RAMS_T, shuttleMax, shuttleDone, vo2Ramsbottom,
   vo2YoYo1, sixMwtPred, lsiDist, lsiTime, hqRatio, siri, jp3Men, jpw3Women, dwDensity, dwRow, hastutiAbd, ffmFrom, targetWeight, endomorphy, mesomorphy, hwr, ectomorphy, somatoXY, somatoCategory, sweatLoss, sweatRate, bmChangePct, rmrTenHaaf, rmrMifflin, rmrCunningham, energyAvail, bmi, bmiCat, centralObese, whtr, whr, whrHigh, rmEpley, rmBrzycki, NUZZO, round05, gripCut, stsCut,
   bmiForAgeZ, imtuCat, bfaLms, lmsValue, LIMITS,
 } from '../js/formulas.js';
@@ -30,6 +30,12 @@ check('Zona berat 136–173', z[2].bpmLo === 136 && z[2].bpmHi === 173);
 check('Cooper 2.600 m = 46,8', near(vo2Cooper(2600), 46.8));
 check('Rockport pria 30 th 75 kg 13,5 mnt HR 140 = 48,8', near(vo2Rockport(75, 30, true, 13.5, 140), 48.8));
 check('Léger tahap 10: kecepatan 13,0', legerSpeed(10) === 13);
+check('Jumlah shuttle per level = shuttle terakhir Tabel III Ramsbottom (17/17 level)', Object.keys(RAMS_T).every(L => RAMS_T[L].at(-1)[0] === shuttleMax(Number(L))));
+check('Jumlah shuttle level 1–3 = 8, 8, 8', [1, 2, 3].every(L => shuttleMax(L) === 8));
+check('Tabel III Ramsbottom: 98 nilai, naik terus', (() => { const a = Object.values(RAMS_T).flat(); let ok = a.length === 98; let p = 0; for (let L = 4; L <= 20; L++) for (const [, v] of RAMS_T[L]) { if (v <= p) ok = false; p = v; } return ok; })());
+check('Ramsbottom: 9/1 = interpolasi 8/11 (43,3) – 9/2 (43,9) → 43,6', vo2Ramsbottom(9, 1).vo2 === 43.6 && !vo2Ramsbottom(9, 1).exact);
+check('Ramsbottom: 4/1 dan level 21 di luar tabel; 20/16 = 84,8', vo2Ramsbottom(4, 1).out === 'low' && vo2Ramsbottom(21, 1).out === 'high' && vo2Ramsbottom(20, 16).vo2 === 84.8);
+check('Tahap selesai: 8/5 → 7; 8/11 → 8', shuttleDone(8, 5) === 7 && shuttleDone(8, 11) === 8);
 check('Léger tahap 10 dewasa = 50,6', near(vo2Leger(10, 30), 50.6));
 check('Léger dewasa tidak bergantung usia (≥18)', vo2Leger(10, 25) === vo2Leger(10, 60));
 // Modul 2 — hitung tangan gelombang B
@@ -264,8 +270,18 @@ check('Modul 14 V-sit putri 10 th −2 cm → Kurang sekali, nilai negatif', (r 
 check('Modul 14 PACER putra 14 th 82 → peringatan celah + persentil Tomkinson', (r => r.flag.level === 'warn' && r.copy.includes('Tomkinson 2017 P90–P95 (sangat tinggi)'))(T14('tkpacer').calc({ n: 82 }, { age: 14, sex: 'M' }, cx3)));
 check('Modul 14 squat putra 20 th → tanpa kategori', T14('tksquat').calc({ n: 15 }, { age: 20, sex: 'M' }, cx3).copy.includes('tanpa kategori'));
 const lg = TESTS.m2.find(x => x.id === 'leger');
-check('Léger putra 12,4 th tahap 5 → 10,5 km/jam: P50 10,47 ≤ 10,5 < P60 10,75 → P50–P60 sedang', (r => r.copy.includes('Tomkinson 2017 P50–P60 (sedang)'))(lg.calc({ stage: 5 }, { age: 12.4, sex: 'M' }, cx3)));
-check('Léger dewasa 30 th: tanpa persentil Tomkinson', !lg.calc({ stage: 10 }, { age: 30, sex: 'M' }, cx3).copy.includes('Tomkinson'));
+check('Léger putra 12,4 th level 6/3 (tahap selesai 5 → 10,5 km/jam): P50–P60 sedang', (r => r.copy.includes('Tomkinson 2017 P50–P60 (sedang)'))(lg.calc({ met: 1, lvl: 6, sh: 3 }, { age: 12.4, sex: 'M' }, cx3)));
+check('Léger putra 12,4 th level 5/9 (shuttle terakhir level 5 tuntas → tahap selesai 5): P50–P60', (r => r.copy.includes('P50–P60'))(lg.calc({ met: 1, lvl: 5, sh: 9 }, { age: 12.4, sex: 'M' }, cx3)));
+check('Léger dewasa 30 th: tanpa persentil Tomkinson', !lg.calc({ met: 1, lvl: 10, sh: 3 }, { age: 30, sex: 'M' }, cx3).copy.includes('Tomkinson'));
+check('Léger memakai level dicapai: pria 38 th 8/5 → V 12,0; VO₂max 44,6', (r => Math.abs(r.val - 44.5946) < 1e-9 && r.copy.includes('level 8/5 (12.0 km/jam)'))(lg.calc({ met: 1, lvl: 8, sh: 5 }, { age: 38, sex: 'M' }, cx3)));
+check('Léger dewasa 8/5: baris pembanding Ramsbottom 41,5 + sumber', (r => r.rows.some(x => x[1] === '41.5 mL/kg/mnt') && r.src === 'Léger 1988; Ramsbottom 1988' && r.copy.includes('pembanding Ramsbottom 1988 41.5'))(lg.calc({ met: 1, lvl: 8, sh: 5 }, { age: 38, sex: 'M' }, cx3)));
+check('Léger anak 12 th: tanpa pembanding Ramsbottom', !lg.calc({ met: 1, lvl: 8, sh: 5 }, { age: 12, sex: 'M' }, cx3).copy.includes('Ramsbottom'));
+check('Shuttle melebihi jumlah shuttle level → tanpa nilai + peringatan', (r => r.valText === '—' && r.flag.level === 'warn' && r.copy === '')(lg.calc({ met: 1, lvl: 8, sh: 12 }, { age: 38 }, cx3)));
+check('Ramsbottom 8/5 → 41,45 (interpolasi 8/4 41,1 – 8/6 41,8), pembanding Léger 44,6', (r => r.val === 41.45 && r.src === 'Ramsbottom 1988; Léger 1988' && r.copy.includes('interpolasi') && r.copy.includes('pembanding Léger 1988 44.6') && r.ageRange[0] === 19)(lg.calc({ met: 2, lvl: 8, sh: 5 }, { age: 38, sex: 'M' }, cx3)));
+check('Ramsbottom 8/4 → 41,1 tercantum (tanpa kata interpolasi)', (r => r.val === 41.1 && !r.copy.includes('interpolasi'))(lg.calc({ met: 2, lvl: 8, sh: 4 }, { age: 30 }, cx3)));
+check('Ramsbottom anak 15 th → tidak dihitung + arahkan ke Léger', (r => r.valText === '—' && r.flag.text.includes('Léger') && r.copy === '')(lg.calc({ met: 2, lvl: 8, sh: 5 }, { age: 15 }, cx3)));
+check('Ramsbottom level 3 → di luar tabel', (r => r.valText === '—' && r.flag.text.includes('di luar tabel'))(lg.calc({ met: 2, lvl: 3, sh: 4 }, { age: 30 }, cx3)));
+check('Rujukan shuttle run ada di REF (termasuk Ramsbottom)', lg.refs.includes('ramsb') && lg.refs.every(r => REF[r]));
 check('Label kategori TKPN 5 tingkat ID/EN', TKPN_CAT.id.length === 5 && TKPN_CAT.en.length === 5);
 
 console.log(`\n${n} pemeriksaan lulus.`);

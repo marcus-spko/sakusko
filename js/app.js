@@ -1162,12 +1162,14 @@ function evalTest(mod, test) {
   if (test.special === 'rm') res = rmCalc(v);
   else if (fieldsOk && !missing.length) res = test.calc(v, b, ctx());
   // usia di luar populasi asal: tetap dihitung, diberi catatan (juga di teks salin)
-  const outAge = !!(res && test.ageRange && S.base.age !== '' && !baseErr.age && (b.age < test.ageRange[0] || b.age > test.ageRange[1]));
+  // hasil boleh membawa populasi/rentang usia/catatan sendiri (mis. tes dengan pilihan metode)
+  const ar = (res && res.ageRange) || test.ageRange;
+  const outAge = !!(res && ar && S.base.age !== '' && !baseErr.age && (b.age < ar[0] || b.age > ar[1]));
   if (outAge && res.copy) res.copy += t().copyOutAge;
   // mode anak: tes yang hanya divalidasi pada dewasa diberi tanda (bila belum tertandai "usia di luar populasi asal")
   const adultOnly = !!(res && test.adult && !outAge && isChild());
   if (adultOnly && res.copy) res.copy += TC().adultCopy;
-  return { v, err, missing, res, fieldsOk, outAge, adultOnly };
+  return { v, err, missing, res, fieldsOk, outAge, adultOnly, ar };
 }
 
 function modState(mod) {
@@ -1243,18 +1245,18 @@ function modOut(mod, s) {
     body = `<div class="big"><b>${r.valText ? esc(r.valText) : num(r.val, d)}</b><span>${esc(unit)}</span></div>
       ${(r.rows || []).map(([k, v]) => kvRow(k, v)).join('')}
       ${r.flag ? `<div class="note">${svg(r.flag.level === 'warn' ? 'alert' : 'info', '#9A3412')}<span>${esc(r.flag.text)}</span></div>` : ''}
-      ${s.outAge ? `<div class="note">${svg('alert', '#9A3412')}<span>${esc(t().outAge(test.ageRange[0], test.ageRange[1]))}${test.ageNote ? ` ${esc(test.ageNote[lang])}` : ''}</span></div>` : ''}
+      ${s.outAge ? `<div class="note">${svg('alert', '#9A3412')}<span>${esc(t().outAge(s.ar[0], s.ar[1]))}${test.ageNote ? ` ${esc(test.ageNote[lang])}` : ''}</span></div>` : ''}
       ${s.adultOnly ? childNote(TC().adult) : ''}
-      <span class="hint">${esc(t().popLbl)}: ${esc(test.pop[lang])}</span>
-      ${fxBtn(test.id)}${UI.mfx.has(test.id) ? fxBox(test.id, r.f, r.s, test.pop[lang], test.refs) : ''}`;
+      <span class="hint">${esc(t().popLbl)}: ${esc((r.pop || test.pop)[lang])}</span>
+      ${r.f && !r.f.length ? '' : `${fxBtn(test.id)}${UI.mfx.has(test.id) ? fxBox(test.id, r.f, r.s, (r.pop || test.pop)[lang], test.refs) : ''}`}`;
   }
   const def = test.def || DEFKEY[test.id] || 'vo2max';
-  const copy = modCopy(mod);
+  const copy = modCopy(mod), cav = (s.res && s.res.caveat) || test.caveat;
   const extra = mod === 'm14' ? tkpnCompCard() : '';
   return `<section class="card" aria-labelledby="h-res">
       <div class="lbl-row"><h2 class="h2" id="h-res">${esc(head(s.res))}</h2>${ibtn(def, head(s.res))}</div>
       ${body}
-      ${test.caveat ? `<div class="note">${svg('alert', '#9A3412')}<span>${esc(test.caveat[lang])}</span></div>` : ''}
+      ${cav ? `<div class="note">${svg('alert', '#9A3412')}<span>${esc(cav[lang])}</span></div>` : ''}
     </section>${extra}${copyCard(copy)}`;
 }
 // ----- Modul 14: skor gabungan TKPN 2024 (PACER 85%, squat thrust 5%, sit up 5%, V-sit 5%) -----
@@ -1304,7 +1306,7 @@ function modCopy(mod) {
     const e = evalTest(mod, test);
     if (!e.res) continue;
     if (test.special === 'rm') { const l = rmCopyLines(e.res); if (!l.length) continue; lines.push(...l); }
-    else lines.push(e.res.copy);
+    else if (e.res.copy) lines.push(e.res.copy); else continue;
     shorts.push(e.res.src || test.short);   // src: sumber tambahan khusus hasil ini (mis. Tomkinson bila persentil ditampilkan)
   }
   if (mod === 'm14') { const cl = tkpnCompCopy(); if (cl) lines.push(cl); }

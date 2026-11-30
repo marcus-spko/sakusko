@@ -218,3 +218,46 @@ export function imtuCat(z) {
   if (r <= 2) return 'over';
   return 'obese';
 }
+
+// ----- Shuttle run 20 m: level + shuttle -----
+// Kecepatan level L (L ≥ 2) sama pada Léger 1988 dan versi UK: 8 + 0,5 × L km/jam. Level 1: Léger 8,5; UK 8,0.
+// Jumlah shuttle per level = floor(60 / waktu per shuttle) + 1 — cocok 17/17 level dengan shuttle terakhir Tabel III Ramsbottom 1988.
+export const shuttleMax = lvl => lvl === 1 ? 8 : Math.floor((8 + 0.5 * lvl) / 1.2) + 1;
+// tahap terakhir yang selesai penuh (dipakai Tomkinson 2017): level sekarang bila shuttle terakhir level itu tuntas, selain itu level − 1
+export const shuttleDone = (lvl, sh) => (sh >= shuttleMax(lvl) ? lvl : lvl - 1);
+
+// Ramsbottom R, Brewer J, Williams C. Br J Sports Med. 1988;22(4):141-4. Tabel III (LUT predicted VO₂max), level 4–20.
+// Diperiksa visual terhadap PDF (98 nilai). Baris: [shuttle, VO₂max]; baris terakhir tiap level = shuttle terakhir level itu.
+export const RAMS_T = {
+  4: [[2, 26.8], [4, 27.6], [6, 28.3], [9, 29.5]],
+  5: [[2, 30.2], [4, 31.0], [6, 31.8], [9, 32.9]],
+  6: [[2, 33.6], [4, 34.3], [6, 35.0], [8, 35.7], [10, 36.4]],
+  7: [[2, 37.1], [4, 37.8], [6, 38.5], [8, 39.2], [10, 39.9]],
+  8: [[2, 40.5], [4, 41.1], [6, 41.8], [8, 42.4], [11, 43.3]],
+  9: [[2, 43.9], [4, 44.5], [6, 45.2], [8, 45.8], [11, 46.8]],
+  10: [[2, 47.4], [4, 48.0], [6, 48.7], [8, 49.3], [11, 50.2]],
+  11: [[2, 50.8], [4, 51.4], [6, 51.9], [8, 52.5], [10, 53.1], [12, 53.7]],
+  12: [[2, 54.3], [4, 54.8], [6, 55.4], [8, 56.0], [10, 56.5], [12, 57.1]],
+  13: [[2, 57.6], [4, 58.2], [6, 58.7], [8, 59.3], [10, 59.8], [13, 60.6]],
+  14: [[2, 61.1], [4, 61.7], [6, 62.2], [8, 62.7], [10, 63.2], [13, 64.0]],
+  15: [[2, 64.6], [4, 65.1], [6, 65.6], [8, 66.2], [10, 66.7], [13, 67.5]],
+  16: [[2, 68.0], [4, 68.5], [6, 69.0], [8, 69.5], [10, 69.9], [12, 70.5], [14, 70.9]],
+  17: [[2, 71.4], [4, 71.9], [6, 72.4], [8, 72.9], [10, 73.4], [12, 73.9], [14, 74.4]],
+  18: [[2, 74.8], [4, 75.3], [6, 75.8], [8, 76.2], [10, 76.7], [12, 77.2], [15, 77.9]],
+  19: [[2, 78.3], [4, 78.8], [6, 79.2], [8, 79.7], [10, 80.2], [12, 80.6], [15, 81.3]],
+  20: [[2, 81.8], [4, 82.2], [6, 82.6], [8, 83.0], [10, 83.5], [12, 83.9], [16, 84.8]],
+};
+// Nilai tabel; shuttle yang tidak tercantum diinterpolasi linear pada urutan shuttle kumulatif (metode aplikasi, bukan dari naskah).
+// Hasil: { vo2, exact, lo:[L,s,v], hi:[L,s,v] } atau { out: 'low'|'high' } di luar tabel.
+export function vo2Ramsbottom(lvl, sh) {
+  const pts = []; let base = 0;
+  for (let L = 4; L <= 20; L++) { for (const [s, v] of RAMS_T[L]) pts.push([base + s, L, s, v]); base += RAMS_T[L].at(-1)[0]; }
+  if (lvl < 4) return { out: 'low' };
+  if (lvl > 20) return { out: 'high' };
+  let pos = sh; for (let L = 4; L < lvl; L++) pos += RAMS_T[L].at(-1)[0];
+  if (pos < pts[0][0]) return { out: 'low' };
+  const i = pts.findIndex(p => p[0] >= pos), p = pts[i];
+  if (p[0] === pos) return { vo2: p[3], exact: true, lo: p.slice(1), hi: p.slice(1) };
+  const q = pts[i - 1], x = q[3] + (p[3] - q[3]) * (pos - q[0]) / (p[0] - q[0]);
+  return { vo2: Math.round(x * 100) / 100, exact: false, lo: q.slice(1), hi: p.slice(1) };
+}

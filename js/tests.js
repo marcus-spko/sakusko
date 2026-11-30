@@ -1,7 +1,7 @@
 // SakuSKO — definisi tes Modul 2 (VO₂max lapangan) dan Modul 3 (kekuatan).
 // Setiap tes: isian, data dasar yang dibutuhkan, protokol singkat, populasi asal, sumber, dan fungsi hitung.
 import {
-  vo2Cooper, vo2Rockport, legerSpeed, vo2Leger, vo2Queens,
+  vo2Cooper, vo2Rockport, legerSpeed, vo2Leger, vo2Queens, shuttleMax, shuttleDone, vo2Ramsbottom,
   vo2YoYo1, sixMwtPred, rmEpley, rmBrzycki, gripCut, stsCut,
 } from './formulas.js';
 import { TOMK_SPEED, tomkCentile } from './tomkinson.js';
@@ -19,6 +19,7 @@ export const REF = {
   cooper: { ref: 'Cooper KH. A means of assessing maximal oxygen intake. Correlation between field and treadmill testing. JAMA. 1968;203(3):201-4.', doi: null },
   kline: { ref: 'Kline GM, Porcari JP, Hintermeister R, Freedson PS, Ward A, McCarron RF, et al. Estimation of VO2max from a one-mile track walk, gender, age, and body weight. Med Sci Sports Exerc. 1987;19(3):253-9.', doi: null },
   leger: { ref: 'Léger LA, Mercier D, Gadoury C, Lambert J. The multistage 20 metre shuttle run test for aerobic fitness. J Sports Sci. 1988;6(2):93-101.', doi: '10.1080/02640418808729800' },
+  ramsb: { ref: 'Ramsbottom R, Brewer J, Williams C. A progressive shuttle run test to estimate maximal oxygen uptake. Br J Sports Med. 1988;22(4):141-4.', doi: '10.1136/bjsm.22.4.141' },
   mcardle: { ref: 'McArdle WD, Katch FI, Pechar GS, Jacobson L, Ruck S. Reliability and interrelationships between maximal oxygen intake, physical work capacity and step-test scores in college women. Med Sci Sports. 1972;4(4):182-6.', doi: null },
   bangsbo: { ref: 'Bangsbo J, Iaia FM, Krustrup P. The Yo-Yo intermittent recovery test: a useful tool for evaluation of physical performance in intermittent sports. Sports Med. 2008;38(1):37-51.', doi: '10.2165/00007256-200838010-00004' },
   buchheit: { ref: 'Buchheit M. The 30-15 intermittent fitness test: accuracy for individualizing interval training of young intermittent sport players. J Strength Cond Res. 2008;22(2):365-74.', doi: '10.1519/JSC.0b013e3181635b2e' },
@@ -66,23 +67,63 @@ export const TESTS = {
       },
     },
     {
-      id: 'leger', short: 'Léger 1988', name: { id: 'Shuttle run 20 m (Léger)', en: '20 m shuttle run (Léger)' }, needs: ['age'],
-      fields: [{ k: 'stage', label: { id: 'Tahap terakhir yang selesai penuh', en: 'Last fully completed stage' }, unit: { id: 'tahap', en: 'stage' }, lim: [1, 21], req: true, int: true,
-        hint: { id: 'Protokol Léger 1988: tahap 1 = 8,5 km/jam, naik 0,5 km/jam tiap tahap. Persamaan memakai kecepatan tahap terakhir yang diselesaikan, bukan tahap tempat peserta berhenti.', en: 'Léger 1988 protocol: stage 1 = 8.5 km/h, +0.5 km/h per stage. The equation uses the speed of the last completed stage, not the stage at which the runner stopped.' } }],
-      protocol: { id: 'Lari bolak-balik 20 m mengikuti bunyi; berhenti saat dua kali gagal mencapai garis tepat waktu.', en: 'Run back and forth over 20 m to the beeps; stop after failing twice to reach the line in time.' },
+      id: 'leger', short: 'Léger 1988', name: { id: 'Shuttle run 20 m (beep test)', en: '20 m shuttle run (beep test)' }, needs: ['age'],
+      fields: [
+        { k: 'met', opt: true, def: 1, label: { id: 'Metode estimasi', en: 'Estimation method' }, options: [
+          { v: 1, label: { id: 'Léger 1988 (rumus)', en: 'Léger 1988 (equation)' } },
+          { v: 2, label: { id: 'Ramsbottom 1988 (tabel UK)', en: 'Ramsbottom 1988 (UK table)' } }] },
+        { k: 'lvl', label: { id: 'Level terakhir yang dicapai', en: 'Last level reached' }, unit: { id: 'level', en: 'level' }, lim: [1, 21], req: true, int: true,
+          hint: { id: 'Level yang sedang berjalan saat berhenti, mis. 8 pada hasil "8/5".', en: 'The level running when you stopped, e.g. 8 in a "8/5" result.' } },
+        { k: 'sh', label: { id: 'Shuttle terakhir yang selesai di level itu', en: 'Last shuttle completed in that level' }, unit: { id: 'shuttle', en: 'shuttle' }, lim: [1, 16], req: true, int: true,
+          hint: { id: 'Angka setelah garis miring, mis. 5 pada "8/5".', en: 'The number after the slash, e.g. 5 in "8/5".' } }],
+      protocol: { id: 'Lari bolak-balik 20 m mengikuti bunyi; berhenti saat dua kali gagal mencapai garis tepat waktu. Cek audio: ukur jarak antar-bunyi di level 1 — sekitar 8,5 detik = Léger 1988, sekitar 9,0 detik = versi UK (Ramsbottom/NCF). Mulai level 2 kecepatan keduanya sama (level 2 = 8,0 detik per shuttle; level 8 = 12,0 km/jam). Bila level 2 berjarak sekitar 8,5 detik, audio memakai tabel kecepatan lain (mis. Belfast) dan hasil aplikasi tidak berlaku.',
+        en: 'Run back and forth over 20 m to the beeps; stop after failing twice to reach the line in time. Audio check: time the gap between beeps in level 1 — about 8.5 s = Léger 1988, about 9.0 s = UK version (Ramsbottom/NCF). From level 2 both use the same speeds (level 2 = 8.0 s per shuttle; level 8 = 12.0 km/h). If level 2 beeps are about 8.5 s apart, the audio uses another speed table (e.g. Belfast) and the app result does not apply.' },
       pop: { id: '188 anak usia 8–19 tahun; dewasa 18–50 tahun memakai persamaan yang sama dengan usia tetap 18 (r = 0,90)', en: '188 children aged 8–19; adults 18–50 use the same equation with age fixed at 18 (r = 0.90)' }, ageRange: [8, 50],
-      refs: ['leger', 'tomk17', 'buchan19'],
-      caveat: { id: 'Versi beep test lain dapat memakai tabel kecepatan berbeda; pastikan protokol Léger 1988. Untuk usia 9–17 tahun ditampilkan persentil internasional Tomkinson 2017 (dibakukan ke protokol yang sama): norma, bukan ambang kesehatan; data berpusat di tahun 2000 dan sebagian besar dari negara berpenghasilan tinggi.', en: 'Other beep-test versions may use different speed tables; make sure the Léger 1988 protocol was used. For ages 9–17 the Tomkinson 2017 international centile is shown (standardised to the same protocol): a norm, not a health cut-off; data centre on the year 2000 and come mostly from high-income countries.' },
+      refs: ['leger', 'ramsb', 'tomk17', 'buchan19'],
+      caveat: { id: 'Rumus Léger dan tabel Ramsbottom dapat memberi angka berbeda untuk hasil yang sama; keduanya estimasi, bukan pengukuran langsung. Untuk usia 9–17 tahun ditampilkan persentil internasional Tomkinson 2017 dari kecepatan tahap terakhir yang selesai penuh (dibakukan ke protokol Léger 1988): norma, bukan ambang kesehatan; data berpusat di tahun 2000 dan sebagian besar dari negara berpenghasilan tinggi.',
+        en: 'The Léger equation and the Ramsbottom table can give different values for the same result; both are estimates, not direct measurements. For ages 9–17 the Tomkinson 2017 international centile is shown from the speed of the last fully completed stage (standardised to the Léger 1988 protocol): a norm, not a health cut-off; data centre on the year 2000 and come mostly from high-income countries.' },
       calc(v, b, c) {
-        const s = legerSpeed(v.stage), A = b.age < 18 ? Math.floor(b.age) : 18, r = vo2Leger(v.stage, b.age), fa = c.fa(A);
-        const tk = b.sex ? tomkCentile(TOMK_SPEED, b.sex === 'M', b.age, s) : null, tkTxt = tk ? `${tk.band} (${TQ[c.L][tk.q]})` : '';
-        return { val: r, rows: [[c.L === 'id' ? 'Kecepatan akhir' : 'Final speed', `${c.f1(s)} ${c.L === 'id' ? 'km/jam' : 'km/h'}`],
-          ...(tk ? [[c.L === 'id' ? 'Persentil internasional (Tomkinson 2017)' : 'International centile (Tomkinson 2017)', tkTxt]] : [])],
-          f: [c.L === 'id' ? 'Kecepatan = 8 + 0,5 × tahap (km/jam)' : 'Speed = 8 + 0.5 × stage (km/h)',
-            c.L === 'id' ? 'VO₂max = 31,025 + 3,238×V − 3,248×A + 0,1536×A×V' : 'VO₂max = 31.025 + 3.238×V − 3.248×A + 0.1536×A×V', c.L === 'id' ? 'A = usia pada ulang tahun terakhir (tahun penuh) bila <18; dewasa: A ditetapkan 18' : 'A = age at last birthday (whole years) if <18; adults: A fixed at 18',
-            ...(tk ? [c.L === 'id' ? `Tomkinson 2017 (km/jam), ${A} th: P20 ${c.f1(tk.row[2])}, P40 ${c.f1(tk.row[4])}, P60 ${c.f1(tk.row[6])}, P80 ${c.f1(tk.row[8])}` : `Tomkinson 2017 (km/h), ${A} y: P20 ${c.f1(tk.row[2])}, P40 ${c.f1(tk.row[4])}, P60 ${c.f1(tk.row[6])}, P80 ${c.f1(tk.row[8])}`] : [])],
-          s: [`V = 8 + ${c.k('0,5')}×${c.f0(v.stage)} = ${c.f1(s)}`, `${c.k('31,025')} + ${c.k('3,238')}×${c.f1(s)} − ${c.k('3,248')}×${fa} + ${c.k('0,1536')}×${fa}×${c.f1(s)} = ${c.f1(r)}`],
-          copy: c.L === 'id' ? `Shuttle run 20 m (Léger): tahap ${c.f0(v.stage)} (${c.f1(s)} km/jam) → VO₂max ${c.f1(r)} ${c.u}${tk ? `; Tomkinson 2017 ${tkTxt}` : ''}` : `20 m shuttle run (Léger): stage ${c.f0(v.stage)} (${c.f1(s)} km/h) → VO₂max ${c.f1(r)} ${c.u}${tk ? `; Tomkinson 2017 ${tkTxt}` : ''}`, src: tk ? 'Léger 1988; Tomkinson 2017' : undefined };
+        const id = c.L === 'id', L = v.lvl, sh = v.sh, mx = shuttleMax(L), kmh = id ? 'km/jam' : 'km/h', res8 = `${c.f0(L)}/${c.f0(sh)}`;
+        if (sh > mx) return { valText: '—', unit: '', flag: { level: 'warn', text: id ? `Level ${c.f0(L)} hanya punya ${mx} shuttle. Periksa kembali isian shuttle.` : `Level ${c.f0(L)} has only ${mx} shuttles. Please check the shuttle entry.` },
+          f: [], s: [], copy: '' };
+        const child = b.age < 18, s = legerSpeed(L), A = child ? Math.floor(b.age) : 18, lg = vo2Leger(L, b.age), fa = c.fa(A);
+        const rm = vo2Ramsbottom(L, sh);
+        const rmTxt = rm.out ? (id ? `di luar tabel (${rm.out === 'low' ? 'mulai level 4 shuttle 2' : 'maks. level 20'})` : `outside the table (${rm.out === 'low' ? 'starts at level 4 shuttle 2' : 'max level 20'})`) : `${c.f1(rm.vo2)} ${c.u}`;
+        const rmLine = rm.out ? (id ? `Level ${res8}: ${rmTxt}` : `Level ${res8}: ${rmTxt}`)
+          : rm.exact ? (id ? `Tabel III: level ${c.f0(L)} shuttle ${c.f0(sh)} = ${c.f1(rm.vo2)} (tercantum)` : `Table III: level ${c.f0(L)} shuttle ${c.f0(sh)} = ${c.f1(rm.vo2)} (listed)`)
+          : (id ? `Tabel III: ${rm.lo[0]}/${rm.lo[1]} = ${c.f1(rm.lo[2])}; ${rm.hi[0]}/${rm.hi[1]} = ${c.f1(rm.hi[2])} → ${res8} = ${c.f1(rm.vo2)} (interpolasi)` : `Table III: ${rm.lo[0]}/${rm.lo[1]} = ${c.f1(rm.lo[2])}; ${rm.hi[0]}/${rm.hi[1]} = ${c.f1(rm.hi[2])} → ${res8} = ${c.f1(rm.vo2)} (interpolated)`);
+        const lgF = [id ? 'Kecepatan level = 8 + 0,5 × level (km/jam)' : 'Level speed = 8 + 0.5 × level (km/h)',
+          id ? 'VO₂max = 31,025 + 3,238×V − 3,248×A + 0,1536×A×V' : 'VO₂max = 31.025 + 3.238×V − 3.248×A + 0.1536×A×V',
+          id ? 'V = kecepatan level terakhir yang dicapai (tahap terakhir yang diumumkan); A = usia pada ulang tahun terakhir bila <18; dewasa: A ditetapkan 18' : 'V = speed of the last level reached (last stage announced); A = age at last birthday if <18; adults: A fixed at 18'];
+        const lgS = [`V = 8 + ${c.k('0,5')}×${c.f0(L)} = ${c.f1(s)}`, `${c.k('31,025')} + ${c.k('3,238')}×${c.f1(s)} − ${c.k('3,248')}×${fa} + ${c.k('0,1536')}×${fa}×${c.f1(s)} = ${c.f1(lg)}`];
+        const rmF = [id ? 'Ramsbottom 1988 Tabel III: VO₂max prediksi per level dan shuttle (level 4–20); shuttle yang tidak tercantum diinterpolasi linear antar-baris bertetangga (metode aplikasi)' : 'Ramsbottom 1988 Table III: predicted VO₂max per level and shuttle (levels 4–20); unlisted shuttles are linearly interpolated between neighbouring rows (app method)',
+          id ? 'Regresi naskah: VO₂max = 14,4 + 3,48 × level (r = 0,92; SEE 3,5)' : 'Paper regression: VO₂max = 14.4 + 3.48 × level (r = 0.92; SEE 3.5)'];
+        if (v.met === 2) {
+          const rmPop = { id: '74 dewasa aktif (36 pria, 38 wanita) usia 19–36 tahun; VO₂max treadmill langsung; r = 0,92; SEE 3,5 mL/kg/menit', en: '74 active adults (36 men, 38 women) aged 19–36; direct treadmill VO₂max; r = 0.92; SEE 3.5 mL/kg/min' };
+          const rmCav = { id: 'Tabel Ramsbottom memakai audio versi UK (Eurofit Provisional Handbook 1983) dan hanya mencakup level 4–20. Shuttle yang tidak tercantum di naskah dihitung dengan interpolasi linear. Rumus Léger dan tabel Ramsbottom dapat memberi angka berbeda untuk hasil yang sama; keduanya estimasi.', en: 'The Ramsbottom table uses the UK-version audio (Eurofit Provisional Handbook 1983) and covers only levels 4–20. Shuttles not listed in the paper are linearly interpolated. The Léger equation and the Ramsbottom table can give different values for the same result; both are estimates.' };
+          const cmp = [id ? 'Pembanding: Léger 1988' : 'Comparison: Léger 1988', `${c.f1(lg)} ${c.u}`];
+          if (child) return { valText: '—', unit: '', rows: [cmp], pop: rmPop, caveat: rmCav,
+            flag: { level: 'warn', text: id ? 'Tabel Ramsbottom hanya divalidasi pada dewasa (19–36 tahun). Untuk usia <18 tahun gunakan metode Léger 1988.' : 'The Ramsbottom table was validated only in adults (19–36 years). For ages <18 use the Léger 1988 method.' },
+            f: lgF, s: lgS, copy: '' };
+          if (rm.out) return { valText: '—', unit: '', rows: [cmp], ageRange: [19, 36], pop: rmPop, caveat: rmCav,
+            flag: { level: 'warn', text: id ? `Hasil ${res8} ${rmTxt}; tabel Ramsbottom tidak dapat dipakai.` : `Result ${res8} is ${rmTxt}; the Ramsbottom table cannot be used.` }, f: rmF, s: [rmLine], copy: '' };
+          return { val: rm.vo2, ageRange: [19, 36], pop: rmPop, caveat: rmCav,
+            rows: [[id ? 'Hasil' : 'Result', `level ${res8} (${c.f1(s)} ${kmh})`], cmp],
+            f: [...rmF, ...lgF], s: [rmLine, ...lgS], src: 'Ramsbottom 1988; Léger 1988',
+            copy: id ? `Shuttle run 20 m (versi UK): level ${res8} → VO₂max ${c.f1(rm.vo2)} ${c.u} (tabel Ramsbottom 1988${rm.exact ? '' : ', interpolasi'}); pembanding Léger 1988 ${c.f1(lg)}` : `20 m shuttle run (UK version): level ${res8} → VO₂max ${c.f1(rm.vo2)} ${c.u} (Ramsbottom 1988 table${rm.exact ? '' : ', interpolated'}); Léger 1988 comparison ${c.f1(lg)}` };
+        }
+        // Léger 1988 (bawaan) + persentil Tomkinson dari tahap terakhir yang selesai penuh
+        const done = shuttleDone(L, sh), sDone = done >= 1 ? legerSpeed(done) : NaN;
+        const tk = b.sex && done >= 1 ? tomkCentile(TOMK_SPEED, b.sex === 'M', b.age, sDone) : null, tkTxt = tk ? `${tk.band} (${TQ[c.L][tk.q]})` : '';
+        const cmpRm = child ? null : [id ? 'Pembanding: Ramsbottom 1988 (tabel UK)' : 'Comparison: Ramsbottom 1988 (UK table)', rmTxt];
+        return { val: lg, rows: [[id ? 'Kecepatan level dicapai' : 'Speed of level reached', `${c.f1(s)} ${kmh}`],
+          ...(tk ? [[id ? `Persentil internasional (Tomkinson 2017; tahap selesai ${done}, ${c.f1(sDone)} ${kmh})` : `International centile (Tomkinson 2017; completed stage ${done}, ${c.f1(sDone)} ${kmh})`, tkTxt]] : []),
+          ...(cmpRm ? [cmpRm] : [])],
+          f: [...lgF, ...(tk ? [id ? `Tomkinson 2017 (km/jam), ${A} th: P20 ${c.f1(tk.row[2])}, P40 ${c.f1(tk.row[4])}, P60 ${c.f1(tk.row[6])}, P80 ${c.f1(tk.row[8])}` : `Tomkinson 2017 (km/h), ${A} y: P20 ${c.f1(tk.row[2])}, P40 ${c.f1(tk.row[4])}, P60 ${c.f1(tk.row[6])}, P80 ${c.f1(tk.row[8])}`] : []),
+            ...(cmpRm ? rmF : [])],
+          s: [...lgS, ...(cmpRm ? [rmLine] : [])],
+          copy: id ? `Shuttle run 20 m (Léger): level ${res8} (${c.f1(s)} km/jam) → VO₂max ${c.f1(lg)} ${c.u}${tk ? `; Tomkinson 2017 ${tkTxt}` : ''}${cmpRm && !rm.out ? `; pembanding Ramsbottom 1988 ${c.f1(rm.vo2)}` : ''}` : `20 m shuttle run (Léger): level ${res8} (${c.f1(s)} km/h) → VO₂max ${c.f1(lg)} ${c.u}${tk ? `; Tomkinson 2017 ${tkTxt}` : ''}${cmpRm && !rm.out ? `; Ramsbottom 1988 comparison ${c.f1(rm.vo2)}` : ''}`,
+          src: ['Léger 1988', tk && 'Tomkinson 2017', cmpRm && !rm.out && 'Ramsbottom 1988'].filter(Boolean).join('; ') };
       },
     },
     {
