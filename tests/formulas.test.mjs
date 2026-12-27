@@ -157,7 +157,12 @@ check('Konkusi: 11 red flag SCAT6, 8 tanda keluar lapangan, 6 tahap RTS, 4 tahap
 check('Darurat: urutan kartu', SOS.map(x => x.k).join(',') === 'konkusi,rjp,kejang,tenggelam,panas,eah,spine,trauma,ana,asma,hipo,kram,petir');
 check('Darurat: kartu sel sabit dan rujukan Casa 2012 tidak ada lagi', !SOS.some(x => x.k === 'sct') && !SOS_REF.casa12);
 const tr = SOS.find(x => x.k === 'trauma');
-check('Cefazolin fraktur terbuka: 70 kg → 2 g; 30 kg → 1 g', tr.dose[0].calc(70).id === '2 g' && tr.dose[0].calc(30).id.startsWith('1 g'));
+const cfz = w => tr.dose[0].calc(w).id;
+check('Cefazolin anak <20 kg: 50 mg/kg → 5 kg 250 mg; 10 kg 500 mg; 19 kg 950 mg', cfz(5) === '250 mg' && cfz(10) === '500 mg' && cfz(19) === '950 mg');
+check('Cefazolin anak: tidak pernah lebih dari 1 g di bawah 20 kg', Array.from({ length: 170 }, (_, i) => 3 + i / 10).every(w => w >= 20 || 50 * w < 1000 && cfz(w).endsWith(' mg')));
+check('Cefazolin anak: 20 kg dan 49,9 kg → 1 g; 50 kg → 2 g', cfz(20) === '1 g' && cfz(49.9) === '1 g' && cfz(50) === '2 g');
+check('Cefazolin dewasa: 2 g tanpa batas berat badan', tr.dose[1].l.id.includes('dewasa') && tr.dose[1].t.id.startsWith('2 g'));
+check('Rujukan QAS 2025 tercantum di kartu trauma', tr.refs.includes('qas25') && !!SOS_REF.qas25.url);
 check('Trauma: 3 kategori perdarahan, fraktur, dislokasi', tr.cats.map(c => c.k).join(',') === 'bld,fx,dsl');
 check('Konkusi: 8 tanda terlihat SCAT6, 2 tab', CONC.signs.length === 8 && SOS_T.id.cTabs.length === 2 && SOS_T.en.cTabs.length === 2);
 const kj = SOS.find(x => x.k === 'kejang'), rj = SOS.find(x => x.k === 'rjp');

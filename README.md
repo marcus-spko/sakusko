@@ -3,7 +3,7 @@
 Kalkulator kedokteran olahraga di HP yang bisa dipakai **tanpa sinyal**.
 
 - Alamat aplikasi: <https://marcus-spko.github.io/sakusko/>
-- Versi: 0.1.24 (30 Nov 2026), masih dalam pengembangan. Nomor versi ada di `sw.js`.
+- Versi: 0.1.25 (27 Des 2026), masih dalam pengembangan. Nomor versi ada di `sw.js`.
 - Bahasa: Indonesia / English.
 
 ## Isi
