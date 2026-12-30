@@ -48,6 +48,7 @@ Ada juga skrining pra-partisipasi dan mode anak & remaja.
 | `js/i18n.js`, `titlecase.js`, `session.js` | Teks dua bahasa, huruf judul, data sesi |
 | `sw.js` | Penyimpanan offline dan nomor versi |
 | `docs/` | Naskah PAR-Q+ rujukan |
+| `CLAUDE.md` | Panduan kerja untuk Claude: aturan dosis, langkah rilis, keputusan |
 
 ## Mengubah rumus atau dosis
 1. Ubah nilainya **dan** tesnya di `tests/formulas.test.mjs`, sertakan sumbernya.
